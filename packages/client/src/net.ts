@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { GameAction, PlayerView, Seat } from '@belot/engine';
 import { generateToken } from './token.js';
+import type { DiscordSession } from './discord.js';
 
 // Mirrors packages/server/src/table.ts (kept local so server code never enters the browser bundle).
 export interface PublicSeat {
@@ -42,7 +43,7 @@ function getToken(): string {
   }
 }
 
-export function useTable(): TableApi {
+export function useTable(session: DiscordSession | null = null): TableApi {
   const [msg, setMsg] = useState<TableMessage | null>(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,12 +51,18 @@ export function useTable(): TableApi {
   const errTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
-    const token = getToken();
-    const socket = io({ auth: { token } });
+    const token = session ? '' : getToken();
+    const socket = session
+      ? io({
+          path: '/.proxy/socket.io',
+          transports: ['websocket'],
+          auth: { room: session.room, accessToken: session.accessToken, guildId: session.guildId ?? undefined },
+        })
+      : io({ auth: { token } });
     socketRef.current = socket;
     socket.on('connect', () => {
       setConnected(true);
-      socket.emit('hello', { token });
+      if (!session) socket.emit('hello', { token });
     });
     socket.on('disconnect', () => setConnected(false));
     socket.on('table', (m: TableMessage) => {
@@ -73,7 +80,7 @@ export function useTable(): TableApi {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, []);
+  }, [session]);
 
   const sit = useCallback((seat: Seat, name: string) => socketRef.current?.emit('sit', { seat, name }), []);
   const leave = useCallback(() => socketRef.current?.emit('leave'), []);

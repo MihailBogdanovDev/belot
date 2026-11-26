@@ -32,6 +32,8 @@ export const bg = {
   leave: 'Стани',
   title: 'Белот',
   connecting: 'Свързване…',
+  discordConnecting: 'Свързване с Discord…',
+  discordFailed: 'Неуспешно свързване с Discord',
   allPassed: 'Всички пасуваха',
   menu: 'Меню',
   dealerChip: 'Р',

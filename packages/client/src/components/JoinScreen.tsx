@@ -21,11 +21,12 @@ interface Props {
   leave(): void;
   addBot(seat: Seat): void;
   removeBot(seat: Seat): void;
+  fixedName?: string;
 }
 
-export function JoinScreen({ msg, connected, sit, leave, addBot, removeBot }: Props) {
+export function JoinScreen({ msg, connected, sit, leave, addBot, removeBot, fixedName }: Props) {
   const [name, setName] = useState(loadName);
-  const trimmed = name.trim();
+  const trimmed = (fixedName ?? name).trim();
   const seats = msg?.seats ?? [null, null, null, null];
   const mySeat = msg?.mySeat ?? null;
   // Seats are laid out relative to my seat, or from seat 0 when not seated.
@@ -51,13 +52,15 @@ export function JoinScreen({ msg, connected, sit, leave, addBot, removeBot }: Pr
   return (
     <div className="card join">
       <h1>{bg.title}</h1>
-      <input
-        className="name-input"
-        value={name}
-        maxLength={20}
-        placeholder={bg.namePlaceholder}
-        onChange={(e) => changeName(e.target.value)}
-      />
+      {fixedName === undefined && (
+        <input
+          className="name-input"
+          value={name}
+          maxLength={20}
+          placeholder={bg.namePlaceholder}
+          onChange={(e) => changeName(e.target.value)}
+        />
+      )}
       {!connected && <div className="muted">{bg.connecting}</div>}
       <div className="join-table">
         {([0, 1, 2, 3] as Seat[]).map((i) => {
