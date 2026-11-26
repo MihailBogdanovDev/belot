@@ -11,12 +11,15 @@ export interface DiscordAuth {
 
 const API = 'https://discord.com/api';
 const CACHE_MS = 10 * 60 * 1000;
+const FAIL_MS = 60 * 1000;
 const MAX_CACHE = 1000;
+const TIMEOUT_MS = 10_000;
 
 export function createDiscordAuth(
   env: { clientId?: string; clientSecret?: string },
   fetchFn: typeof fetch = fetch,
 ): DiscordAuth {
+  const failed = new Map<string, number>();
   const cache = new Map<string, { at: number; identity: DiscordIdentity }>();
 
   const pickName = (v: unknown): string | null => {
@@ -32,6 +35,7 @@ export function createDiscordAuth(
       if (!env.clientId || !env.clientSecret) throw new Error('discord not configured');
       const res = await fetchFn(`${API}/oauth2/token`, {
         method: 'POST',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
           client_id: env.clientId,
@@ -53,23 +57,33 @@ export function createDiscordAuth(
       const hit = cache.get(key);
       if (hit && now - hit.at < CACHE_MS) return hit.identity;
 
+      const failedAt = failed.get(accessToken);
+      if (failedAt !== undefined && now - failedAt < FAIL_MS) throw new Error('identify failed (cached)');
+
       const headers = { Authorization: `Bearer ${accessToken}` };
-      const res = await fetchFn(`${API}/users/@me`, { headers });
-      if (!res.ok) throw new Error(`identify failed: ${res.status}`);
-      const u = (await res.json()) as { id?: unknown; username?: unknown; global_name?: unknown };
-      if (typeof u.id !== 'string' || u.id.length === 0) throw new Error('identify failed: no id');
+      let u: { id?: unknown; username?: unknown; global_name?: unknown };
+      try {
+        const res = await fetchFn(`${API}/users/@me`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+        if (!res.ok) throw new Error(`identify failed: ${res.status}`);
+        u = (await res.json()) as typeof u;
+        if (typeof u.id !== 'string' || u.id.length === 0) throw new Error('identify failed: no id');
+      } catch (e) {
+        if (failed.size >= MAX_CACHE) failed.delete(failed.keys().next().value as string);
+        failed.set(accessToken, now);
+        throw e;
+      }
 
       let nick: string | null = null;
       if (guildId) {
         try {
-          const m = await fetchFn(`${API}/users/@me/guilds/${encodeURIComponent(guildId)}/member`, { headers });
+          const m = await fetchFn(`${API}/users/@me/guilds/${encodeURIComponent(guildId)}/member`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
           if (m.ok) nick = pickName(((await m.json()) as { nick?: unknown }).nick);
         } catch {
           /* nickname is optional */
         }
       }
       const name = nick ?? pickName(u.global_name) ?? pickName(u.username) ?? 'Играч';
-      const identity = { id: u.id, name };
+      const identity = { id: u.id as string, name };
       if (cache.size >= MAX_CACHE) {
         for (const [k, v] of cache) if (now - v.at >= CACHE_MS) cache.delete(k);
         if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value as string);

@@ -66,4 +66,12 @@ describe('discord auth', () => {
     const d = createDiscordAuth({}, f.fn);
     await expect(d.identify('bad')).rejects.toThrow();
   });
+
+  it('caches failed tokens briefly', async () => {
+    const f = fakeFetch({ 'https://discord.com/api/users/@me': () => json({}, 401) });
+    const d = createDiscordAuth({}, f.fn);
+    await expect(d.identify('bad')).rejects.toThrow();
+    await expect(d.identify('bad')).rejects.toThrow();
+    expect(f.calls).toHaveLength(1);
+  });
 });

@@ -19,7 +19,8 @@ export async function createServer(
   const discord =
     opts.discord ??
     createDiscordAuth({ clientId: process.env.DISCORD_CLIENT_ID, clientSecret: process.env.DISCORD_CLIENT_SECRET });
-  const discordConfigured = opts.discord !== undefined || !!process.env.DISCORD_CLIENT_SECRET;
+  const discordConfigured =
+    opts.discord !== undefined || (!!process.env.DISCORD_CLIENT_ID && !!process.env.DISCORD_CLIENT_SECRET);
   const app = express();
   app.use(express.json());
   app.get('/api/config', (_req, res) => {
@@ -119,7 +120,7 @@ export async function createServer(
     const identify = (p: unknown): string | null => {
       const token = p;
       if (typeof token !== 'string' || token.length === 0 || token.length > 100) return 'Невалиден токен';
-      if (isDc && token.startsWith('discord:')) return 'Невалиден токен';
+      if (token.startsWith('discord:')) return 'Невалиден токен';
       const old = sessions.get(socket.id)?.token;
       if (old === token) return null;
       if (old) rooms.get(room).disconnect(old);
@@ -133,15 +134,20 @@ export async function createServer(
       const guildId = isObj(auth) && typeof auth.guildId === 'string' && auth.guildId.length <= 100 ? auth.guildId : undefined;
       if (typeof accessToken !== 'string' || accessToken.length === 0 || accessToken.length > 2000) {
         fail('Discord входът не успя');
+        socket.disconnect(true);
       } else {
-        discord.identify(accessToken, guildId).then(
-          (who) => {
+        const denied = () => {
+          fail('Discord входът не успя');
+          socket.disconnect(true);
+        };
+        discord
+          .identify(accessToken, guildId)
+          .then((who) => {
             if (!socket.connected || sessions.has(socket.id)) return;
             register(`discord:${who.id}`, who.name);
             broadcast(room);
-          },
-          () => fail('Discord входът не успя'),
-        );
+          })
+          .catch(denied);
       }
     } else if (isObj(auth) && typeof auth.token === 'string' && !identify(auth.token)) {
       // Token in the handshake: identified before any buffered emit can arrive.

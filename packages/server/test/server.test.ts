@@ -290,15 +290,47 @@ describe('discord', () => {
     const none = dcConnect(port, undefined);
     await until(() => bad.errors.length > 0 && none.errors.length > 0);
     expect(bad.errors[0]).toBe('Discord входът не успя');
-    bad.s.emit('hello', { token: 'discord:42' });
-    bad.s.emit('sit', { seat: 0, name: 'x' });
-    await until(() => bad.errors.length >= 2);
+    await until(() => !bad.s.connected && !none.s.connected);
     expect(bad.last).toBeNull();
+  });
+
+  it('failed discord auth cannot pick a token or sit', async () => {
+    const { port } = await bootDc();
+    const obs = dcConnect(port, 'tok-other');
+    await until(() => obs.last !== null);
+    for (const tok of ['nope', undefined]) {
+      const c = dcConnect(port, tok);
+      c.s.on('connect', () => {
+        c.s.emit('hello', { token: 'x' });
+        c.s.emit('sit', { seat: 0, name: 'Hacker' });
+      });
+      await until(() => c.errors.length > 0);
+      expect(c.last).toBeNull();
+    }
+    await new Promise((r) => setTimeout(r, 100));
+    expect(obs.last!.seats.every((x) => x === null)).toBe(true);
+  });
+
+  it('web room rejects client tokens in the discord namespace', async () => {
+    const { port } = await bootDc();
+    const c = connect(port, 'discord:42');
+    const errs: string[] = [];
+    c.s.on('error', (e: { message: string }) => errs.push(e.message));
+    await until(() => errs.length > 0);
+    expect(c.last).toBeNull();
   });
 
   it('token endpoint without secret', async () => {
     const { port } = await bootDc(); // injected fake => configured; use env-less default instead
-    const srv = await createServer(0);
+    const saved = [process.env.DISCORD_CLIENT_ID, process.env.DISCORD_CLIENT_SECRET];
+    process.env.DISCORD_CLIENT_ID = 'only-id';
+    delete process.env.DISCORD_CLIENT_SECRET;
+    const srv = await createServer(0).finally(() => {
+      for (const [k, v] of [['DISCORD_CLIENT_ID', saved[0]], ['DISCORD_CLIENT_SECRET', saved[1]]] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    });
     closers.push(() => srv.close());
     const r = await fetch(`http://localhost:${srv.port}/api/token`, {
       method: 'POST',
