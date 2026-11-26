@@ -116,14 +116,27 @@
 
 ---
 
-### Task 4: Live Discord test (needs Mihail)
+### Task 4: Play from memory (hide reveals and history)
+
+Mihail: players must follow the cards themselves; nobody should see declared cards, past tricks, or a log of who called what.
+
+**Files:** Modify `packages/engine/src/view.ts`, `packages/engine/test/game.test.ts`, `packages/client/src/components/{Table.tsx,Announcements.tsx,Opponent.tsx,LastTrick.tsx}`, `packages/client/src/styles.css`
+
+- Engine `viewFor`: `revealedDeclarations` is always `[]` (declared cards never sent to clients; scoring still uses them server-side). `announcements` only contains entries from the **current trick** (enough for the 3 s speech bubble at the moment of calling).
+- Client: remove the "Анонси" side log, the revealed declaration mini-cards under names, and the "Последна взятка" peek button. Keep the 3 s bubble when someone calls (that is the spoken call-out), and keep the 1.2 s hold of a just-finished trick in the centre.
+- Hand-end and game-over breakdowns stay (they are after the hand).
+
+- [ ] **Step 1: Failing tests** — `view never reveals declared cards` (after trick 1, `viewFor(s,1).revealedDeclarations` is `[]` and seat 0's declared card ids are absent from `JSON.stringify(viewFor(s,1))` except cards already played); `announcements only for current trick` (after trick 1 completes, `announcements` is `[]`).
+- [ ] **Step 2:** FAIL. **Step 3:** Implement engine + client. **Step 4:** `npm test`, `npm run build` green; update existing tests that asserted reveals. **Step 5:** Commit `feat: play from memory — hide declared cards, call log and last-trick peek`.
+
+### Task 5: Live Discord test (needs Mihail)
 
 - [ ] **Step 1 (Mihail):** Developer Portal → New Application "Белот" → Activities → enable; OAuth2 → add redirect `https://127.0.0.1`; copy Application ID and Client Secret. Install the app to a test server (Installation → guild install).
 - [ ] **Step 2:** Run locally `DISCORD_CLIENT_ID=… DISCORD_CLIENT_SECRET=… PORT=3999 npm start` (Mihail runs this so the secret stays with him) + `cloudflared tunnel --url http://localhost:3999`; Portal URL Mappings: `/` → tunnel host.
 - [ ] **Step 3:** Mihail launches the Activity in a voice channel (Developer Mode on). Verify: loads, Discord name shown, sit, add 3 bots, play a hand; second account/device in the same call sees the same table; a different voice channel gets a fresh table.
 - [ ] **Step 4:** If Socket.IO over websocket fails through the proxy, try `transports: ['polling', 'websocket']`; record outcome in the spec.
 
-### Task 5: Deploy (only on Mihail's go-ahead)
+### Task 6: Deploy (only on Mihail's go-ahead)
 
 - [ ] **Step 1 (Mihail):** `fly secrets set DISCORD_CLIENT_ID=… DISCORD_CLIENT_SECRET=…` (staged with `--stage` so it doesn't restart mid-game).
 - [ ] **Step 2:** `fly deploy --ha=false`; check one machine; Portal URL Mapping `/` → `belot.fly.dev`.
