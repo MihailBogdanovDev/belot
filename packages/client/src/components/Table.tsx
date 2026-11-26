@@ -16,14 +16,22 @@ import { CONTRACT_SYMBOL } from './suits.js';
 /** Speech bubbles (3 s) for announcements made after this component mounted. */
 function useAnnouncementBubbles(view: PlayerView): Record<number, string> {
   const [bubbles, setBubbles] = useState<Record<number, string>>({});
-  const seen = useRef(view.announcements.length);
+  const keysOf = (v: PlayerView): string[] => {
+    const count: Record<string, number> = {};
+    return v.announcements.map((a) => {
+      const base = `${a.trick}:${a.seat}:${a.kind}`;
+      count[base] = (count[base] ?? 0) + 1;
+      return `${base}#${count[base]}`;
+    });
+  };
+  const keys = keysOf(view);
+  const seen = useRef(new Set(keys));
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const n = view.announcements.length;
+  const sig = keys.join('|');
   useEffect(() => {
-    // The list is per-trick: it shrinks to [] when a trick ends. Let running bubbles expire on their own.
-    const from = n < seen.current ? 0 : seen.current;
-    seen.current = n;
-    const fresh = view.announcements.slice(from);
+    // The list is per-trick; only announcements not seen before get a bubble. Running bubbles expire on their own.
+    const fresh = view.announcements.filter((_, i) => !seen.current.has(keys[i]!));
+    seen.current = new Set(keys);
     if (fresh.length === 0) return;
     const texts = fresh.map((a) => [a.seat, bg.decl[a.kind]] as const);
     setBubbles((b) => {
@@ -42,7 +50,7 @@ function useAnnouncementBubbles(view: PlayerView): Record<number, string> {
         3000,
       ),
     );
-  }, [n]);
+  }, [sig]);
   useEffect(
     () => () => {
       timers.current.forEach(clearTimeout);

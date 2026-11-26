@@ -251,12 +251,23 @@ describe('game', () => {
     expect(JSON.stringify(viewFor(s, 1))).not.toContain('"declared"');
   });
 
-  it('announcements only for current trick', () => {
+  it('announcements only for current trick (plus a call made with the trick-completing card)', () => {
     let s = toPlaying();
+    const play = () => {
+      s = act(s, s.turn, { type: 'play', card: viewFor(s, s.turn).legal.cards[0]! });
+    };
+    play();
     s.announcements = [{ seat: 0, kind: 'tierce', trick: 0 }];
     expect(viewFor(s, 1).announcements).toHaveLength(1);
-    for (let i = 0; i < 4; i++) s = act(s, s.turn, { type: 'play', card: viewFor(s, s.turn).legal.cards[0]! });
+    play();
+    play();
+    // 4th seat declares with the card that completes the trick
+    s.announcements.push({ seat: s.turn, kind: 'tierce', trick: 0 });
+    play();
     expect(s.tricks).toHaveLength(1);
+    expect(viewFor(s, (s.turn + 1) % 4 as Seat).announcements).toHaveLength(2);
+    // next trick led: gone
+    play();
     expect(viewFor(s, 1).announcements).toEqual([]);
   });
 });
