@@ -22,8 +22,17 @@ async function boot() {
   return srv;
 }
 
-function connect(port: number, token: string, onMsg?: (c: Client, m: TableMessage) => void): Client {
-  const s = io(`http://localhost:${port}`, { transports: ['websocket'], forceNew: true });
+function connect(
+  port: number,
+  token: string,
+  onMsg?: (c: Client, m: TableMessage) => void,
+  room?: string,
+): Client {
+  const s = io(`http://localhost:${port}`, {
+    transports: ['websocket'],
+    forceNew: true,
+    ...(room ? { auth: { room } } : {}),
+  });
   const c: Client = { s, last: null, token };
   s.on('connect', () => s.emit('hello', { token }));
   s.on('table', (m: TableMessage) => {
@@ -172,4 +181,38 @@ describe('server', () => {
     expect(clients[0]!.last!.view!.history.length).toBe(n);
     expect(clients[0]!.last!.view!.phase).toBe('cut');
   }, 30000);
+
+  it('bot timers are per room', async () => {
+    process.env.BOT_DELAY_MS = '20';
+    try {
+      const srv = await boot();
+      const web = connect(srv.port, 'w');
+      const dc = connect(srv.port, 'd', undefined, 'dc:x');
+      await until(() => web.s.connected && dc.s.connected);
+      dc.s.emit('sit', { seat: 0, name: 'D' });
+      for (const seat of [1, 2, 3]) dc.s.emit('addBot', { seat });
+      await until(() => dc.last?.view?.phase === 'cut');
+      // bots in dc:x never leak into / start anything in web
+      await new Promise((r) => setTimeout(r, 200));
+      expect(web.last?.seats.every((x) => x === null)).toBe(true);
+      expect(web.last?.view).toBeNull();
+      web.s.emit('sit', { seat: 0, name: 'W' });
+      await until(() => web.last?.mySeat === 0);
+      expect(dc.last!.seats[0]?.name).toBe('D');
+      expect(web.last!.seats[1]).toBeNull();
+    } finally {
+      delete process.env.BOT_DELAY_MS;
+    }
+  });
+
+  it('rejects an invalid room id', async () => {
+    const srv = await boot();
+    const s = io(`http://localhost:${srv.port}`, { transports: ['websocket'], forceNew: true, auth: { room: 'bad room' } });
+    closers.push(() => {
+      s.close();
+    });
+    const errs: string[] = [];
+    s.on('error', (e: { message: string }) => errs.push(e.message));
+    await until(() => errs.length === 1);
+  });
 });
