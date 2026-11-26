@@ -6,7 +6,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const APP_OK = { 'https://discord.com/api/oauth2/@me': () => json({ application: { id: 'c' } }) };
 
 function fakeFetch(routes0: Record<string, () => Response>) {
-  const routes = { ...APP_OK, ...routes0 };
+  const routes: Record<string, () => Response> = { ...APP_OK, ...routes0 };
   const calls: { url: string; init?: RequestInit }[] = [];
   const fn = (async (url: string | URL | Request, init?: RequestInit) => {
     const u = String(url);

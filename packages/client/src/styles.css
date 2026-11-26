@@ -276,3 +276,7 @@ button.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,
   .cut-row { padding: 16px 0; }
   .cut { --step: calc((100vw - 24px - var(--cut-w)) / 31); }
 }
+
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+.modal { background: #1d3a2a; max-width: 360px; }
+.modal-actions { display: flex; gap: 12px; justify-content: center; }

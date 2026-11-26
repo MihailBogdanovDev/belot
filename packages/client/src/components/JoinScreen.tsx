@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Seat } from '@belot/engine';
+import { ConfirmDialog } from './ConfirmDialog.js';
 import { bg } from '../i18n/bg.js';
 import { relativePosition } from '../layout.js';
 import type { TableMessage } from '../net.js';
@@ -26,6 +27,7 @@ interface Props {
 
 export function JoinScreen({ msg, connected, sit, leave, addBot, removeBot, fixedName }: Props) {
   const [name, setName] = useState(loadName);
+  const [takeover, setTakeover] = useState<Seat | null>(null);
   const trimmed = (fixedName ?? name).trim();
   const seats = msg?.seats ?? [null, null, null, null];
   const mySeat = msg?.mySeat ?? null;
@@ -45,7 +47,10 @@ export function JoinScreen({ msg, connected, sit, leave, addBot, removeBot, fixe
 
   const onSeat = (i: Seat) => {
     const occ = seats[i];
-    if (occ && !confirm(bg.takeSeat(occ.name))) return;
+    if (occ) {
+      setTakeover(i);
+      return;
+    }
     sit(i, trimmed);
   };
 
@@ -103,6 +108,17 @@ export function JoinScreen({ msg, connected, sit, leave, addBot, removeBot, fixe
         })}
       </div>
       {msg && mySeat === null && !anyAvailable && <div className="muted">{bg.tableFull}</div>}
+      {takeover !== null && (
+        <ConfirmDialog
+          message={bg.takeSeat(seats[takeover]?.name ?? '')}
+          onYes={() => {
+            const i = takeover;
+            setTakeover(null);
+            sit(i, trimmed);
+          }}
+          onNo={() => setTakeover(null)}
+        />
+      )}
     </div>
   );
 }
