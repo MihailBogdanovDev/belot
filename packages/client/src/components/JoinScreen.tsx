@@ -65,7 +65,7 @@ export function JoinScreen({ msg, connected, sit, leave, addBot, removeBot, fixe
       <div className="join-table">
         {([0, 1, 2, 3] as Seat[]).map((i) => {
           const s = seats[i] ?? null;
-          const canSit = mySeat === null && trimmed.length > 0 && (s === null || (gameStarted && !s.connected));
+          const canSit = mySeat === null && trimmed.length > 0 && (fixedName === undefined || !!msg) && (s === null || (gameStarted && !s.connected));
           return (
             <div key={i} className={`join-seat pos-${relativePosition(ref, i)} ${s ? 'taken' : ''}`}>
               {s ? (
