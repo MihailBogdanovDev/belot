@@ -70,7 +70,7 @@ export function viewFor(s: GameState, seat: Seat): PlayerView {
     bidding: s.bidding,
     contract: s.contract,
     trick: s.trick,
-    lastTrick: s.tricks.length > 0 ? s.tricks[s.tricks.length - 1]! : null,
+    lastTrick: s.trick.length === 0 && s.tricks.length > 0 ? s.tricks[s.tricks.length - 1]! : null,
     tricksWon,
     announcements: s.announcements.filter(
       // current trick, plus the trick that was just completed (until the next card is led),

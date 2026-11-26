@@ -60,15 +60,26 @@ export function createDiscordAuth(
       const failedAt = failed.get(accessToken);
       if (failedAt !== undefined && now - failedAt < FAIL_MS) throw new Error('identify failed (cached)');
 
+      if (!env.clientId) throw new Error('discord not configured');
+      const rejectToken = (msg: string): never => {
+        if (!failed.has(accessToken) && failed.size >= MAX_CACHE) failed.delete(failed.keys().next().value as string);
+        failed.set(accessToken, now);
+        throw new Error(msg);
+      };
       const headers = { Authorization: `Bearer ${accessToken}` };
+      // The token must have been issued to our own application.
+      const appRes = await fetchFn(`${API}/oauth2/@me`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!appRes.ok) {
+        if (appRes.status === 401 || appRes.status === 403) rejectToken(`identify failed: ${appRes.status}`);
+        throw new Error(`identify failed: ${appRes.status}`);
+      }
+      const appInfo = (await appRes.json()) as { application?: { id?: unknown } };
+      if (appInfo?.application?.id !== env.clientId) rejectToken('identify failed: foreign token');
       let u: { id?: unknown; username?: unknown; global_name?: unknown };
       const res = await fetchFn(`${API}/users/@me`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (!res.ok) {
         // Only definitive auth rejections are cached; timeouts, 5xx and network errors are transient.
-        if (res.status === 401 || res.status === 403) {
-          if (!failed.has(accessToken) && failed.size >= MAX_CACHE) failed.delete(failed.keys().next().value as string);
-          failed.set(accessToken, now);
-        }
+        if (res.status === 401 || res.status === 403) rejectToken(`identify failed: ${res.status}`);
         throw new Error(`identify failed: ${res.status}`);
       }
       u = (await res.json()) as typeof u;

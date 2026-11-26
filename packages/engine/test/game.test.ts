@@ -249,6 +249,10 @@ describe('game', () => {
     expect(viewFor(s, 1).revealedDeclarations).toEqual([]);
     expect(viewFor(s, 1).announcements).toEqual([]);
     expect(JSON.stringify(viewFor(s, 1))).not.toContain('"declared"');
+    const t = toPlaying();
+    t.declared = [{ seat: 0, decl: { id: 'x', kind: 'tierce', cards: ['7C', '8C', '9C'], points: 20 } }];
+    const json = JSON.stringify(viewFor(t, 1));
+    for (const c of ['7C', '8C', '9C']) expect(json).not.toContain(`"${c}"`);
   });
 
   it('announcements only for current trick (plus a call made with the trick-completing card)', () => {

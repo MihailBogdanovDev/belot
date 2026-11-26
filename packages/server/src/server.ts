@@ -99,10 +99,13 @@ export async function createServer(
       return;
     }
     const room = wanted ?? WEB_ROOM;
-    rooms.get(room);
-    rooms.touch(room);
-    socket.join(room);
     const isDc = room.startsWith('dc:');
+    const enter = () => {
+      rooms.get(room);
+      rooms.touch(room);
+      socket.join(room);
+    };
+    if (!isDc) enter(); // dc rooms are created only after the access token is verified
     const withToken = (fn: (token: string) => string | null | void) => {
       const token = sessions.get(socket.id)?.token;
       if (!token) return fail('Първо трябва да се представиш');
@@ -144,6 +147,7 @@ export async function createServer(
           .identify(accessToken, guildId)
           .then((who) => {
             if (!socket.connected || sessions.has(socket.id)) return;
+            enter();
             register(`discord:${who.id}`, who.name);
             broadcast(room);
           })
