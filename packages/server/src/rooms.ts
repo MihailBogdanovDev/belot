@@ -23,7 +23,7 @@ export class Rooms {
       t = new Table(this.rng);
       this.tables.set(roomId, t);
     }
-    this.active.set(roomId, this.now());
+    if (!this.active.has(roomId)) this.active.set(roomId, this.now());
     return t;
   }
 
@@ -36,12 +36,12 @@ export class Rooms {
   }
 
   /** Deletes dc:* rooms with no connected humans for longer than 30 minutes. */
-  sweep(): string[] {
+  sweep(hasSockets: (roomId: string) => boolean = () => false): string[] {
     const now = this.now();
     const deleted: string[] = [];
     for (const [id, table] of this.tables) {
       if (id === WEB_ROOM) continue;
-      if (table.hasConnectedHumans()) {
+      if (table.hasConnectedHumans() || hasSockets(id)) {
         this.active.set(id, now);
         continue;
       }

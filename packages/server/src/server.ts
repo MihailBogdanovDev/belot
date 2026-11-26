@@ -48,7 +48,7 @@ export async function createServer(port: number): Promise<{ port: number; close(
   };
 
   const sweepTimer = setInterval(() => {
-    for (const id of rooms.sweep()) {
+    for (const id of rooms.sweep((r) => io.sockets.adapter.rooms.has(r))) {
       const t = botTimers.get(id);
       if (t) clearTimeout(t);
       botTimers.delete(id);
@@ -70,7 +70,8 @@ export async function createServer(port: number): Promise<{ port: number; close(
       return;
     }
     const room = wanted ?? WEB_ROOM;
-    const table = rooms.get(room);
+    rooms.get(room);
+    rooms.touch(room);
     socket.join(room);
     const withToken = (fn: (token: string) => string | null | void) => {
       const token = sessions.get(socket.id)?.token;
@@ -86,9 +87,9 @@ export async function createServer(port: number): Promise<{ port: number; close(
       if (typeof token !== 'string' || token.length === 0 || token.length > 100) return 'Невалиден токен';
       const old = sessions.get(socket.id)?.token;
       if (old === token) return null;
-      if (old) table.disconnect(old);
+      if (old) rooms.get(room).disconnect(old);
       sessions.set(socket.id, { token, room });
-      table.hello(token);
+      rooms.get(room).hello(token);
       return null;
     };
 
@@ -108,39 +109,39 @@ export async function createServer(port: number): Promise<{ port: number; close(
         if (typeof seat !== 'number' || !Number.isInteger(seat) || seat < 0 || seat > 3) return 'Невалидно място';
         const name = typeof p.name === 'string' ? p.name.trim() : '';
         if (name.length < 1 || name.length > 20) return 'Невалидно име';
-        return table.sit(token, seat as Seat, name);
+        return rooms.get(room).sit(token, seat as Seat, name);
       });
     });
 
-    socket.on('leave', () => withToken((token) => table.leave(token)));
+    socket.on('leave', () => withToken((token) => rooms.get(room).leave(token)));
     socket.on('addBot', (p: unknown) =>
       withToken(() => {
         const seat = seatArg(p);
-        return seat === null ? 'Невалидно място' : table.addBot(seat);
+        return seat === null ? 'Невалидно място' : rooms.get(room).addBot(seat);
       }),
     );
     socket.on('removeBot', (p: unknown) =>
       withToken(() => {
         const seat = seatArg(p);
-        return seat === null ? 'Невалидно място' : table.removeBot(seat);
+        return seat === null ? 'Невалидно място' : rooms.get(room).removeBot(seat);
       }),
     );
     const advance = (type: 'continue' | 'newGame') => {
       const token = sessions.get(socket.id)?.token;
-      if (token && table.isStaleAdvance(token, type)) return; // duplicate click from another seat: ignore silently
-      withToken((t) => table.act(t, { type }));
+      if (token && rooms.get(room).isStaleAdvance(token, type)) return; // duplicate click from another seat: ignore silently
+      withToken((t) => rooms.get(room).act(t, { type }));
     };
     socket.on('action', (p: unknown) => {
       const type = isObj(p) ? p.type : undefined;
       if (type === 'continue' || type === 'newGame') return advance(type);
-      withToken((token) => table.act(token, p as GameAction));
+      withToken((token) => rooms.get(room).act(token, p as GameAction));
     });
     socket.on('continue', () => advance('continue'));
     socket.on('newGame', () => advance('newGame'));
     socket.on('resetTable', () =>
       withToken((token) => {
-        if (!table.isSeated(token)) return 'Не си седнал';
-        table.reset();
+        if (!rooms.get(room).isSeated(token)) return 'Не си седнал';
+        rooms.get(room).reset();
       }),
     );
 
@@ -148,7 +149,7 @@ export async function createServer(port: number): Promise<{ port: number; close(
       const token = sessions.get(socket.id)?.token;
       sessions.delete(socket.id);
       if (token) {
-        table.disconnect(token);
+        rooms.get(room).disconnect(token);
         broadcast(room);
       }
     });

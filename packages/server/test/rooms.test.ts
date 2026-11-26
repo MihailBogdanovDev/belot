@@ -50,4 +50,17 @@ describe('Rooms', () => {
     expect(isRoomId('dc:abc_DEF-1')).toBe(true);
     for (const bad of ['', 'dc:', 'dc:a b', 'x', 5, null, 'dc:' + 'a'.repeat(101)]) expect(isRoomId(bad)).toBe(false);
   });
+
+  it('sweep keeps a room that still has any live socket', () => {
+    let now = 0;
+    const rooms = new Rooms(rng, () => now);
+    rooms.get('dc:lurk');
+    now = 40 * MIN;
+    expect(rooms.sweep((id) => id === 'dc:lurk')).toEqual([]);
+    now = 80 * MIN;
+    expect(rooms.sweep((id) => id === 'dc:lurk')).toEqual([]);
+    expect(rooms.sweep(() => false)).toEqual([]); // idle clock restarted by the live-socket sweep
+    now = 111 * MIN;
+    expect(rooms.sweep(() => false)).toEqual(['dc:lurk']);
+  });
 });
