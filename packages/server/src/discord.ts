@@ -62,16 +62,17 @@ export function createDiscordAuth(
 
       const headers = { Authorization: `Bearer ${accessToken}` };
       let u: { id?: unknown; username?: unknown; global_name?: unknown };
-      try {
-        const res = await fetchFn(`${API}/users/@me`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
-        if (!res.ok) throw new Error(`identify failed: ${res.status}`);
-        u = (await res.json()) as typeof u;
-        if (typeof u.id !== 'string' || u.id.length === 0) throw new Error('identify failed: no id');
-      } catch (e) {
-        if (failed.size >= MAX_CACHE) failed.delete(failed.keys().next().value as string);
-        failed.set(accessToken, now);
-        throw e;
+      const res = await fetchFn(`${API}/users/@me`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!res.ok) {
+        // Only definitive auth rejections are cached; timeouts, 5xx and network errors are transient.
+        if (res.status === 401 || res.status === 403) {
+          if (!failed.has(accessToken) && failed.size >= MAX_CACHE) failed.delete(failed.keys().next().value as string);
+          failed.set(accessToken, now);
+        }
+        throw new Error(`identify failed: ${res.status}`);
       }
+      u = (await res.json()) as typeof u;
+      if (typeof u.id !== 'string' || u.id.length === 0) throw new Error('identify failed: no id');
 
       let nick: string | null = null;
       if (guildId) {

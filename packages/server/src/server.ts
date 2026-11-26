@@ -152,6 +152,8 @@ export async function createServer(
     } else if (isObj(auth) && typeof auth.token === 'string' && !identify(auth.token)) {
       // Token in the handshake: identified before any buffered emit can arrive.
       broadcast(room);
+    } else if (isObj(auth) && auth.token !== undefined) {
+      fail('Невалиден токен');
     }
 
     socket.on('hello', (p: unknown) => {
