@@ -241,12 +241,22 @@ describe('game', () => {
     if (firstH >= 0) expect(firstH).toBeGreaterThan(lastNonH);
   });
 
-  it('revealed declarations only after first trick', () => {
+  it('view never reveals declared cards', () => {
     let s = toPlaying();
-    const seen = (st: GameState) => viewFor(st, 0).revealedDeclarations;
-    s.declared = [{ seat: 1, decl: { id: 'x', kind: 'tierce', cards: ['7C', '8C', '9C'], points: 20 } }];
-    expect(seen(s)).toEqual([]);
+    s.declared = [{ seat: 0, decl: { id: 'x', kind: 'tierce', cards: ['7C', '8C', '9C'], points: 20 } }];
+    expect(viewFor(s, 1).revealedDeclarations).toEqual([]);
     for (let i = 0; i < 4; i++) s = act(s, s.turn, { type: 'play', card: viewFor(s, s.turn).legal.cards[0]! });
-    expect(seen(s)).toHaveLength(1);
+    expect(viewFor(s, 1).revealedDeclarations).toEqual([]);
+    expect(viewFor(s, 1).announcements).toEqual([]);
+    expect(JSON.stringify(viewFor(s, 1))).not.toContain('"declared"');
+  });
+
+  it('announcements only for current trick', () => {
+    let s = toPlaying();
+    s.announcements = [{ seat: 0, kind: 'tierce', trick: 0 }];
+    expect(viewFor(s, 1).announcements).toHaveLength(1);
+    for (let i = 0; i < 4; i++) s = act(s, s.turn, { type: 'play', card: viewFor(s, s.turn).legal.cards[0]! });
+    expect(s.tricks).toHaveLength(1);
+    expect(viewFor(s, 1).announcements).toEqual([]);
   });
 });

@@ -3,13 +3,11 @@ import type { GameAction, PlayerView, Seat } from '@belot/engine';
 import type { TableMessage } from '../net.js';
 import { relativePosition } from '../layout.js';
 import { bg } from '../i18n/bg.js';
-import { Announcements } from './Announcements.js';
 import { BiddingPanel } from './BiddingPanel.js';
 import { CutPicker } from './CutPicker.js';
 import { GameOverModal } from './GameOverModal.js';
 import { Hand } from './Hand.js';
 import { HandResultModal } from './HandResultModal.js';
-import { LastTrick } from './LastTrick.js';
 import { Opponent } from './Opponent.js';
 import { ScoreBoard } from './ScoreBoard.js';
 import { TrickArea } from './TrickArea.js';
@@ -22,10 +20,9 @@ function useAnnouncementBubbles(view: PlayerView): Record<number, string> {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const n = view.announcements.length;
   useEffect(() => {
-    const reset = n < seen.current;
-    const from = reset ? 0 : seen.current;
+    // The list is per-trick: it shrinks to [] when a trick ends. Let running bubbles expire on their own.
+    const from = n < seen.current ? 0 : seen.current;
     seen.current = n;
-    if (reset) setBubbles({});
     const fresh = view.announcements.slice(from);
     if (fresh.length === 0) return;
     const texts = fresh.map((a) => [a.seat, bg.decl[a.kind]] as const);
@@ -94,8 +91,6 @@ export function Table({ msg, act }: { msg: TableMessage; act(a: GameAction): voi
         </div>
       )}
       <ScoreBoard view={view} name={name} />
-      <Announcements view={view} name={name} />
-      <LastTrick view={view} name={name} />
       {([0, 1, 2, 3] as Seat[])
         .filter((s) => s !== view.seat)
         .map((s) => (
