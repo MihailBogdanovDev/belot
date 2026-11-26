@@ -19,6 +19,8 @@ export interface TableMessage {
 export interface TableApi {
   msg: TableMessage | null;
   connected: boolean;
+  dropped: boolean;
+  lastError: string | null;
   error: string | null;
   sit(seat: Seat, name: string): void;
   leave(): void;
@@ -46,6 +48,8 @@ function getToken(): string {
 export function useTable(session: DiscordSession | null = null): TableApi {
   const [msg, setMsg] = useState<TableMessage | null>(null);
   const [connected, setConnected] = useState(false);
+  const [dropped, setDropped] = useState(false);
+  const [lastError, setLastError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const errTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -62,9 +66,13 @@ export function useTable(session: DiscordSession | null = null): TableApi {
     socketRef.current = socket;
     socket.on('connect', () => {
       setConnected(true);
+      setDropped(false);
       if (!session) socket.emit('hello', { token });
     });
-    socket.on('disconnect', () => setConnected(false));
+    socket.on('disconnect', (reason) => {
+      setConnected(false);
+      if (session && reason === 'io server disconnect') setDropped(true);
+    });
     socket.on('table', (m: TableMessage) => {
       clearTimeout(errTimer.current);
       setError(null);
@@ -72,6 +80,7 @@ export function useTable(session: DiscordSession | null = null): TableApi {
     });
     socket.on('error', (e: { message: string }) => {
       setError(e.message);
+      setLastError(e.message);
       clearTimeout(errTimer.current);
       errTimer.current = setTimeout(() => setError(null), 4000);
     });
@@ -95,5 +104,5 @@ export function useTable(session: DiscordSession | null = null): TableApi {
   }, []);
   const resetTable = useCallback(() => socketRef.current?.emit('resetTable'), []);
 
-  return { msg, connected, error, sit, leave, addBot, removeBot, act, resetTable };
+  return { msg, connected, dropped, lastError, error, sit, leave, addBot, removeBot, act, resetTable };
 }

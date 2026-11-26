@@ -14,7 +14,14 @@ export function App() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!IN_DISCORD) return;
-    startDiscord().then(setSession, () => setFailed(true));
+    let live = true;
+    startDiscord().then(
+      (x) => live && setSession(x),
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
   }, []);
   if (IN_DISCORD && !session) {
     return (
@@ -40,6 +47,11 @@ function Game({ session }: { session: DiscordSession | null }) {
       {BOT_ENABLED && view && <DevBot view={view} act={t.act} />}
       {view ? (
         <Table msg={t.msg!} act={t.act} />
+      ) : session && t.dropped ? (
+        <div className="card join">
+          <h1>{bg.title}</h1>
+          <div className="muted">{bg.discordFailed}{t.lastError ? `: ${t.lastError}` : ''}</div>
+        </div>
       ) : (
         <JoinScreen
           msg={t.msg}

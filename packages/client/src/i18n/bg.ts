@@ -33,6 +33,7 @@ export const bg = {
   title: 'Белот',
   connecting: 'Свързване…',
   discordConnecting: 'Свързване с Discord…',
+  playerFallback: 'Играч',
   discordFailed: 'Неуспешно свързване с Discord',
   allPassed: 'Всички пасуваха',
   menu: 'Меню',
