@@ -6,13 +6,41 @@ import express from 'express';
 import { Server, type Socket } from 'socket.io';
 import type { GameAction, Rng, Seat } from '@belot/engine';
 import { Rooms, WEB_ROOM, isRoomId } from './rooms.js';
+import { createDiscordAuth, type DiscordAuth } from './discord.js';
 
 const cryptoRng: Rng = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
 
-export async function createServer(port: number): Promise<{ port: number; close(): Promise<void> }> {
+export async function createServer(
+  port: number,
+  opts: { discord?: DiscordAuth } = {},
+): Promise<{ port: number; close(): Promise<void> }> {
+  const discord =
+    opts.discord ??
+    createDiscordAuth({ clientId: process.env.DISCORD_CLIENT_ID, clientSecret: process.env.DISCORD_CLIENT_SECRET });
+  const discordConfigured = opts.discord !== undefined || !!process.env.DISCORD_CLIENT_SECRET;
   const app = express();
+  app.use(express.json());
+  app.get('/api/config', (_req, res) => {
+    res.json({ discordClientId: discord.clientId });
+  });
+  app.post('/api/token', async (req, res) => {
+    const code: unknown = isObj(req.body) ? req.body.code : undefined;
+    if (typeof code !== 'string' || code.length === 0 || code.length > 2000) {
+      res.status(400).json({ error: 'bad request' });
+      return;
+    }
+    if (!discordConfigured) {
+      res.status(503).json({ error: 'discord not configured' });
+      return;
+    }
+    try {
+      res.json({ access_token: await discord.exchangeCode(code) });
+    } catch {
+      res.status(502).json({ error: 'discord token exchange failed' });
+    }
+  });
   const distUrl = new URL('../../client/dist/', import.meta.url);
   if (existsSync(distUrl)) {
     const dist = fileURLToPath(distUrl);
@@ -22,7 +50,7 @@ export async function createServer(port: number): Promise<{ port: number; close(
   const http = createHttpServer(app);
   const io = new Server(http);
   const rooms = new Rooms(cryptoRng);
-  const sessions = new Map<string, { token: string; room: string }>(); // socket.id -> identity
+  const sessions = new Map<string, { token: string; room: string; name?: string }>(); // socket.id -> identity
 
   const botDelay = Number(process.env.BOT_DELAY_MS ?? 900);
   const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -73,6 +101,7 @@ export async function createServer(port: number): Promise<{ port: number; close(
     rooms.get(room);
     rooms.touch(room);
     socket.join(room);
+    const isDc = room.startsWith('dc:');
     const withToken = (fn: (token: string) => string | null | void) => {
       const token = sessions.get(socket.id)?.token;
       if (!token) return fail('Първо трябва да се представиш');
@@ -82,21 +111,45 @@ export async function createServer(port: number): Promise<{ port: number; close(
       broadcast(room);
     };
 
+    const register = (token: string, name?: string) => {
+      sessions.set(socket.id, { token, room, name });
+      rooms.get(room).hello(token);
+    };
+
     const identify = (p: unknown): string | null => {
       const token = p;
       if (typeof token !== 'string' || token.length === 0 || token.length > 100) return 'Невалиден токен';
+      if (isDc && token.startsWith('discord:')) return 'Невалиден токен';
       const old = sessions.get(socket.id)?.token;
       if (old === token) return null;
       if (old) rooms.get(room).disconnect(old);
-      sessions.set(socket.id, { token, room });
-      rooms.get(room).hello(token);
+      register(token);
       return null;
     };
 
-    // Token in the handshake: identified before any buffered emit can arrive.
-    if (isObj(auth) && typeof auth.token === 'string' && !identify(auth.token)) broadcast(room);
+    if (isDc) {
+      // Discord rooms: identity comes only from a verified access token (async).
+      const accessToken = isObj(auth) ? auth.accessToken : undefined;
+      const guildId = isObj(auth) && typeof auth.guildId === 'string' && auth.guildId.length <= 100 ? auth.guildId : undefined;
+      if (typeof accessToken !== 'string' || accessToken.length === 0 || accessToken.length > 2000) {
+        fail('Discord входът не успя');
+      } else {
+        discord.identify(accessToken, guildId).then(
+          (who) => {
+            if (!socket.connected || sessions.has(socket.id)) return;
+            register(`discord:${who.id}`, who.name);
+            broadcast(room);
+          },
+          () => fail('Discord входът не успя'),
+        );
+      }
+    } else if (isObj(auth) && typeof auth.token === 'string' && !identify(auth.token)) {
+      // Token in the handshake: identified before any buffered emit can arrive.
+      broadcast(room);
+    }
 
     socket.on('hello', (p: unknown) => {
+      if (isDc) return; // dc identity comes from the handshake only
       const err = identify(isObj(p) ? p.token : undefined);
       if (err) return fail(err);
       broadcast(room);
@@ -105,9 +158,10 @@ export async function createServer(port: number): Promise<{ port: number; close(
     socket.on('sit', (p: unknown) => {
       withToken((token) => {
         if (!isObj(p)) return 'Невалидна заявка';
+        const verified = sessions.get(socket.id)?.name;
         const seat = p.seat;
         if (typeof seat !== 'number' || !Number.isInteger(seat) || seat < 0 || seat > 3) return 'Невалидно място';
-        const name = typeof p.name === 'string' ? p.name.trim() : '';
+        const name = verified?.slice(0, 20) ?? (typeof p.name === 'string' ? p.name.trim() : '');
         if (name.length < 1 || name.length > 20) return 'Невалидно име';
         return rooms.get(room).sit(token, seat as Seat, name);
       });
