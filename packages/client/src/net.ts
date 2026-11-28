@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { GameAction, PlayerView, Seat } from '@belot/engine';
 import { generateToken } from './token.js';
+import type { DiscordSession } from './discord.js';
 
 // Mirrors packages/server/src/table.ts (kept local so server code never enters the browser bundle).
 export interface PublicSeat {
@@ -18,6 +19,8 @@ export interface TableMessage {
 export interface TableApi {
   msg: TableMessage | null;
   connected: boolean;
+  dropped: boolean;
+  lastError: string | null;
   error: string | null;
   sit(seat: Seat, name: string): void;
   leave(): void;
@@ -42,22 +45,34 @@ function getToken(): string {
   }
 }
 
-export function useTable(): TableApi {
+export function useTable(session: DiscordSession | null = null): TableApi {
   const [msg, setMsg] = useState<TableMessage | null>(null);
   const [connected, setConnected] = useState(false);
+  const [dropped, setDropped] = useState(false);
+  const [lastError, setLastError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const errTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
-    const token = getToken();
-    const socket = io({ auth: { token } });
+    const token = session ? '' : getToken();
+    const socket = session
+      ? io({
+          path: '/.proxy/socket.io',
+          transports: ['websocket'],
+          auth: { room: session.room, accessToken: session.accessToken, guildId: session.guildId ?? undefined },
+        })
+      : io({ auth: { token } });
     socketRef.current = socket;
     socket.on('connect', () => {
       setConnected(true);
-      socket.emit('hello', { token });
+      setDropped(false);
+      if (!session) socket.emit('hello', { token });
     });
-    socket.on('disconnect', () => setConnected(false));
+    socket.on('disconnect', (reason) => {
+      setConnected(false);
+      if (session && reason === 'io server disconnect') setDropped(true);
+    });
     socket.on('table', (m: TableMessage) => {
       clearTimeout(errTimer.current);
       setError(null);
@@ -65,6 +80,7 @@ export function useTable(): TableApi {
     });
     socket.on('error', (e: { message: string }) => {
       setError(e.message);
+      setLastError(e.message);
       clearTimeout(errTimer.current);
       errTimer.current = setTimeout(() => setError(null), 4000);
     });
@@ -73,7 +89,7 @@ export function useTable(): TableApi {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, []);
+  }, [session]);
 
   const sit = useCallback((seat: Seat, name: string) => socketRef.current?.emit('sit', { seat, name }), []);
   const leave = useCallback(() => socketRef.current?.emit('leave'), []);
@@ -88,5 +104,5 @@ export function useTable(): TableApi {
   }, []);
   const resetTable = useCallback(() => socketRef.current?.emit('resetTable'), []);
 
-  return { msg, connected, error, sit, leave, addBot, removeBot, act, resetTable };
+  return { msg, connected, dropped, lastError, error, sit, leave, addBot, removeBot, act, resetTable };
 }

@@ -34,7 +34,6 @@ export function Opponent({
   const isMe = pos === 'bottom';
   const last = view.phase === 'bidding' ? view.bidding?.history.filter((h) => h.seat === seat).at(-1) : undefined;
   const active = view.turn === seat && (view.phase === 'bidding' || view.phase === 'playing');
-  const revealed = view.revealedDeclarations.filter((r) => r.seat === seat);
   const count = view.handCounts[seat];
   return (
     <div className={`opp opp-${pos}${active ? ' active' : ''}`}>
@@ -49,17 +48,6 @@ export function Opponent({
         {!isMe && <span className="count-chip">{count}</span>}
         {info && !info.connected && <span className="badge">{bg.waiting}</span>}
       </div>
-      {revealed.length > 0 && (
-        <div className="revealed">
-          {revealed.map((r) => (
-            <div key={r.decl.id} className="revealed-decl" title={bg.decl[r.decl.kind]}>
-              {r.decl.cards.map((c) => (
-                <Card key={c} card={c} size="xs" />
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
       {!isMe && (
         <div className="opp-cards">
           {Array.from({ length: count }, (_, i) => (

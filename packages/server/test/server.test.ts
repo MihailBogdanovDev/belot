@@ -3,6 +3,7 @@ import { io, type Socket } from 'socket.io-client';
 import type { GameAction, PlayerView } from '@belot/engine';
 import { createServer } from '../src/server.js';
 import type { TableMessage } from '../src/table.js';
+import type { DiscordAuth } from '../src/discord.js';
 
 let closers: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -22,8 +23,18 @@ async function boot() {
   return srv;
 }
 
-function connect(port: number, token: string, onMsg?: (c: Client, m: TableMessage) => void): Client {
-  const s = io(`http://localhost:${port}`, { transports: ['websocket'], forceNew: true });
+function connect(
+  port: number,
+  token: string,
+  onMsg?: (c: Client, m: TableMessage) => void,
+  room?: string,
+  accessToken?: string,
+): Client {
+  const s = io(`http://localhost:${port}`, {
+    transports: ['websocket'],
+    forceNew: true,
+    ...(room ? { auth: { room, ...(accessToken ? { accessToken } : {}) } } : {}),
+  });
   const c: Client = { s, last: null, token };
   s.on('connect', () => s.emit('hello', { token }));
   s.on('table', (m: TableMessage) => {
@@ -172,4 +183,186 @@ describe('server', () => {
     expect(clients[0]!.last!.view!.history.length).toBe(n);
     expect(clients[0]!.last!.view!.phase).toBe('cut');
   }, 30000);
+
+  it('bot timers are per room', async () => {
+    process.env.BOT_DELAY_MS = '20';
+    try {
+      const srv = await createServer(0, {
+        discord: {
+          clientId: null,
+          exchangeCode: async () => 'x',
+          identify: async () => ({ id: 'd', name: 'D' }),
+        },
+      });
+      closers.push(() => srv.close());
+      const web = connect(srv.port, 'w');
+      const dc = connect(srv.port, 'd', undefined, 'dc:x', 'ok');
+      await until(() => web.s.connected && dc.s.connected);
+      await until(() => dc.last !== null);
+      dc.s.emit('sit', { seat: 0, name: 'D' });
+      for (const seat of [1, 2, 3]) dc.s.emit('addBot', { seat });
+      await until(() => dc.last?.view?.phase === 'cut');
+      // bots in dc:x never leak into / start anything in web
+      await new Promise((r) => setTimeout(r, 200));
+      expect(web.last?.seats.every((x) => x === null)).toBe(true);
+      expect(web.last?.view).toBeNull();
+      web.s.emit('sit', { seat: 0, name: 'W' });
+      await until(() => web.last?.mySeat === 0);
+      expect(dc.last!.seats[0]?.name).toBe('D');
+      expect(web.last!.seats[1]).toBeNull();
+    } finally {
+      delete process.env.BOT_DELAY_MS;
+    }
+  });
+
+  it('rejects an invalid room id', async () => {
+    const srv = await boot();
+    const s = io(`http://localhost:${srv.port}`, { transports: ['websocket'], forceNew: true, auth: { room: 'bad room' } });
+    closers.push(() => {
+      s.close();
+    });
+    const errs: string[] = [];
+    s.on('error', (e: { message: string }) => errs.push(e.message));
+    await until(() => errs.length === 1);
+  });
+});
+
+describe('discord', () => {
+  const fakeDiscord = (secret = true): DiscordAuth => ({
+    clientId: 'cid-1',
+    exchangeCode: async (code) => {
+      if (code !== 'good') throw new Error('bad code');
+      return 'tok-good';
+    },
+    identify: async (t) => {
+      if (t === 'tok-good') return { id: '42', name: 'Иван' };
+      if (t === 'tok-other') return { id: '43', name: 'Петър' };
+      throw new Error('invalid');
+    },
+  });
+
+  async function bootDc(d = fakeDiscord()) {
+    const srv = await createServer(0, { discord: d });
+    closers.push(() => srv.close());
+    return srv;
+  }
+
+  function dcConnect(port: number, accessToken: string | undefined, room = 'dc:inst1') {
+    const s = io(`http://localhost:${port}`, {
+      transports: ['websocket'],
+      forceNew: true,
+      auth: { room, ...(accessToken ? { accessToken } : {}) },
+    });
+    const c = { s, last: null as TableMessage | null, errors: [] as string[] };
+    s.on('table', (m: TableMessage) => (c.last = m));
+    s.on('error', (e: { message: string }) => c.errors.push(e.message));
+    closers.push(() => {
+      s.close();
+    });
+    return c;
+  }
+
+  it('discord user sits with discord name', async () => {
+    const { port } = await bootDc();
+    const c = dcConnect(port, 'tok-good');
+    await until(() => c.last !== null);
+    c.s.emit('hello', { token: 'discord:99' }); // must be ignored
+    c.s.emit('sit', { seat: 1, name: 'Hacker' });
+    await until(() => c.last!.seats[1] !== null);
+    expect(c.last!.seats[1]!.name).toBe('Иван');
+  });
+
+  it('discord user reconnects to same seat', async () => {
+    const { port } = await bootDc();
+    const a = dcConnect(port, 'tok-good');
+    await until(() => a.last !== null);
+    a.s.emit('sit', { seat: 2, name: 'x' });
+    await until(() => a.last!.seats[2] !== null);
+    a.s.close();
+    const b = dcConnect(port, 'tok-good');
+    await until(() => b.last !== null);
+    expect(b.last!.mySeat).toBe(2);
+  });
+
+  it('rejects bad discord token', async () => {
+    const { port } = await bootDc();
+    const bad = dcConnect(port, 'nope');
+    const none = dcConnect(port, undefined);
+    await until(() => bad.errors.length > 0 && none.errors.length > 0);
+    expect(bad.errors[0]).toBe('Discord входът не успя');
+    await until(() => !bad.s.connected && !none.s.connected);
+    expect(bad.last).toBeNull();
+  });
+
+  it('failed discord auth cannot pick a token or sit', async () => {
+    const { port } = await bootDc();
+    const obs = dcConnect(port, 'tok-other');
+    await until(() => obs.last !== null);
+    for (const tok of ['nope', undefined]) {
+      const c = dcConnect(port, tok);
+      c.s.on('connect', () => {
+        c.s.emit('hello', { token: 'x' });
+        c.s.emit('sit', { seat: 0, name: 'Hacker' });
+      });
+      await until(() => c.errors.length > 0);
+      expect(c.last).toBeNull();
+    }
+    await new Promise((r) => setTimeout(r, 100));
+    expect(obs.last!.seats.every((x) => x === null)).toBe(true);
+  });
+
+  it('web room rejects client tokens in the discord namespace', async () => {
+    const { port } = await bootDc();
+    const c = connect(port, 'discord:42');
+    const errs: string[] = [];
+    c.s.on('error', (e: { message: string }) => errs.push(e.message));
+    await until(() => errs.length > 0);
+    expect(c.last).toBeNull();
+  });
+
+  it('token endpoint without secret', async () => {
+    const { port } = await bootDc(); // injected fake => configured; use env-less default instead
+    const saved = [process.env.DISCORD_CLIENT_ID, process.env.DISCORD_CLIENT_SECRET];
+    process.env.DISCORD_CLIENT_ID = 'only-id';
+    delete process.env.DISCORD_CLIENT_SECRET;
+    const srv = await createServer(0).finally(() => {
+      for (const [k, v] of [['DISCORD_CLIENT_ID', saved[0]], ['DISCORD_CLIENT_SECRET', saved[1]]] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    });
+    closers.push(() => srv.close());
+    const r = await fetch(`http://localhost:${srv.port}/api/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: 'x' }),
+    });
+    expect(r.status).toBe(503);
+    expect(await r.json()).toEqual({ error: 'discord not configured' });
+    const bad = await fetch(`http://localhost:${port}/api/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    expect(bad.status).toBe(400);
+  });
+
+  it('token endpoint exchanges code and maps failure to 502', async () => {
+    const { port } = await bootDc();
+    const post = (code: string) =>
+      fetch(`http://localhost:${port}/api/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+    const ok = await post('good');
+    expect(await ok.json()).toEqual({ access_token: 'tok-good' });
+    expect((await post('bad')).status).toBe(502);
+  });
+
+  it('config endpoint returns client id', async () => {
+    const { port } = await bootDc();
+    const r = await fetch(`http://localhost:${port}/api/config`);
+    expect(await r.json()).toEqual({ discordClientId: 'cid-1' });
+  });
 });

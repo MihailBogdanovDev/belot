@@ -58,6 +58,11 @@ export class Table {
     return (this.conns.get(token) ?? 0) > 0;
   }
 
+  /** True when at least one human socket is connected (bots never count). */
+  hasConnectedHumans(): boolean {
+    return this.conns.size > 0;
+  }
+
   private startIfFull(): void {
     if (!this.game && this.seats.every((s) => s !== null)) this.game = newGame(this.rng);
   }

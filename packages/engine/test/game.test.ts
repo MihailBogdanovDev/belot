@@ -241,12 +241,37 @@ describe('game', () => {
     if (firstH >= 0) expect(firstH).toBeGreaterThan(lastNonH);
   });
 
-  it('revealed declarations only after first trick', () => {
+  it('view never reveals declared cards', () => {
     let s = toPlaying();
-    const seen = (st: GameState) => viewFor(st, 0).revealedDeclarations;
-    s.declared = [{ seat: 1, decl: { id: 'x', kind: 'tierce', cards: ['7C', '8C', '9C'], points: 20 } }];
-    expect(seen(s)).toEqual([]);
+    s.declared = [{ seat: 0, decl: { id: 'x', kind: 'tierce', cards: ['7C', '8C', '9C'], points: 20 } }];
+    expect(viewFor(s, 1).revealedDeclarations).toEqual([]);
     for (let i = 0; i < 4; i++) s = act(s, s.turn, { type: 'play', card: viewFor(s, s.turn).legal.cards[0]! });
-    expect(seen(s)).toHaveLength(1);
+    expect(viewFor(s, 1).revealedDeclarations).toEqual([]);
+    expect(viewFor(s, 1).announcements).toEqual([]);
+    expect(JSON.stringify(viewFor(s, 1))).not.toContain('"declared"');
+    const t = toPlaying();
+    t.declared = [{ seat: 0, decl: { id: 'x', kind: 'tierce', cards: ['7C', '8C', '9C'], points: 20 } }];
+    const json = JSON.stringify(viewFor(t, 1));
+    for (const c of ['7C', '8C', '9C']) expect(json).not.toContain(`"${c}"`);
+  });
+
+  it('announcements only for current trick (plus a call made with the trick-completing card)', () => {
+    let s = toPlaying();
+    const play = () => {
+      s = act(s, s.turn, { type: 'play', card: viewFor(s, s.turn).legal.cards[0]! });
+    };
+    play();
+    s.announcements = [{ seat: 0, kind: 'tierce', trick: 0 }];
+    expect(viewFor(s, 1).announcements).toHaveLength(1);
+    play();
+    play();
+    // 4th seat declares with the card that completes the trick
+    s.announcements.push({ seat: s.turn, kind: 'tierce', trick: 0 });
+    play();
+    expect(s.tricks).toHaveLength(1);
+    expect(viewFor(s, (s.turn + 1) % 4 as Seat).announcements).toHaveLength(2);
+    // next trick led: gone
+    play();
+    expect(viewFor(s, 1).announcements).toEqual([]);
   });
 });

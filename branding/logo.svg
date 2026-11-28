@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="felt" cx="50%" cy="42%" r="70%">
+      <stop offset="0" stop-color="#2f8a57"/>
+      <stop offset="0.6" stop-color="#1d6b40"/>
+      <stop offset="1" stop-color="#0f4528"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7dc8a"/>
+      <stop offset="0.55" stop-color="#e2b54c"/>
+      <stop offset="1" stop-color="#b8862b"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#f1ece0"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.38"/>
+    </filter>
+    <path id="heart" d="M0,34 C-58,-6 -46,-62 0,-28 C46,-62 58,-6 0,34 Z"/>
+    <path id="spade" d="M0,-40 C46,-6 58,32 18,34 C11,34 6,29 4,24 L10,46 L-10,46 L-4,24 C-6,29 -11,34 -18,34 C-58,32 -46,-6 0,-40 Z"/>
+  </defs>
+
+  <!-- felt background -->
+  <rect width="1024" height="1024" fill="url(#felt)"/>
+  <circle cx="512" cy="512" r="470" fill="none" stroke="url(#gold)" stroke-width="10" opacity="0.85"/>
+  <circle cx="512" cy="512" r="448" fill="none" stroke="#f7dc8a" stroke-width="2" opacity="0.35"/>
+
+  <!-- 9 of hearts (back card) -->
+  <g transform="translate(512 700) rotate(-17) translate(-542 -700)" filter="url(#shadow)">
+    <rect x="352" y="220" width="320" height="450" rx="32" fill="url(#paper)" stroke="#d8cfbb" stroke-width="3"/>
+    <text x="388" y="300" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="78" fill="#c62828">9</text>
+    <use href="#heart" transform="translate(412 340) scale(0.55)" fill="#c62828"/>
+    <use href="#heart" transform="translate(470 470) scale(1.6)" fill="#c62828"/>
+  </g>
+
+  <!-- jack of spades (front card) -->
+  <g transform="translate(512 700) rotate(12) translate(-482 -700)" filter="url(#shadow)">
+    <rect x="372" y="230" width="320" height="450" rx="32" fill="url(#paper)" stroke="#d8cfbb" stroke-width="3"/>
+    <text x="406" y="310" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="78" fill="#1b1b1f">J</text>
+    <use href="#spade" transform="translate(428 352) scale(0.55)" fill="#1b1b1f"/>
+    <use href="#spade" transform="translate(532 480) scale(1.9)" fill="#1b1b1f"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="512" y="842" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="138" letter-spacing="10" fill="#0b2e1a" opacity="0.45" transform="translate(0 6)">БЕЛОТ</text>
+  <text x="512" y="842" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="138" letter-spacing="10" fill="url(#gold)">БЕЛОТ</text>
+</svg>

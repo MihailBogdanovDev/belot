@@ -167,14 +167,6 @@ button.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,
 .prompt-kind { font-weight: 600; min-width: 90px; }
 .prompt-cards { display: flex; gap: 3px; margin-left: auto; }
 
-.ann-log { position: absolute; top: 52px; left: 12px; z-index: 5; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 6px 10px; font-size: 13px; max-width: 170px; }
-.ann-title { color: var(--gold); font-weight: 700; margin-bottom: 2px; }
-.ann-row.us { color: #b9f6ca; }
-.ann-name { font-weight: 600; }
-.revealed { display: flex; flex-direction: column; gap: 3px; align-items: center; }
-.revealed-decl { display: flex; }
-.revealed-decl .pcard-xs { margin-left: calc(var(--cw-xs) * -0.55); }
-.revealed-decl .pcard-xs:first-child { margin-left: 0; }
 
 .scoreboard { position: absolute; top: 10px; right: 12px; z-index: 6; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,213,79,0.35); border-radius: 12px; padding: 8px 12px; min-width: 130px; font-size: 14px; }
 .sb-head { cursor: pointer; }
@@ -186,11 +178,6 @@ button.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,
 .sb-table th, .sb-table td { padding: 2px 5px; text-align: center; border-top: 1px solid rgba(255,255,255,0.12); }
 .sb-table th { color: var(--gold); border-top: 0; }
 
-.last-trick { position: absolute; right: 12px; bottom: calc(var(--cw) * 1.5 + 40px); z-index: 6; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.lt-btn { background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgba(255,255,255,0.25); font-size: 13px; padding: 5px 10px; }
-.lt-pop { display: flex; gap: 8px; padding: 10px; }
-.lt-item { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; padding: 3px; border-radius: 8px; }
-.lt-item.win { background: rgba(255,213,79,0.25); }
 
 .result { min-width: 320px; max-width: 94vw; }
 .result-contract { text-align: center; font-weight: 600; margin-bottom: 10px; }
@@ -269,9 +256,6 @@ button.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,
   .sb-table { font-size: 11px; }
   .sb-table th, .sb-table td { padding: 2px 3px; }
 
-  .ann-log { display: none; }
-  .last-trick { right: 6px; bottom: calc(var(--cw) * 1.42 + 84px); }
-
   /* bidding */
   .bidding { padding: 12px; gap: 10px; max-width: calc(100vw - 16px); }
   .bid-contracts { gap: 6px; }
@@ -292,3 +276,7 @@ button.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,
   .cut-row { padding: 16px 0; }
   .cut { --step: calc((100vw - 24px - var(--cut-w)) / 31); }
 }
+
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+.modal { background: #1d3a2a; max-width: 360px; }
+.modal-actions { display: flex; gap: 12px; justify-content: center; }
