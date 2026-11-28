@@ -51,6 +51,24 @@ fly deploy --ha=false
 
 Check status and logs: `fly status`, `fly logs`.
 
+## Play in Discord
+
+Белот also runs as a Discord Activity: in a voice channel, click the rocket (Activities) button and pick **Белот**. Each voice channel session gets its own table, and players are named after their Discord nickname. The website keeps its own separate table.
+
+Setup (once, in the [Discord Developer Portal](https://discord.com/developers/applications)):
+
+1. Create an application, enable **Activities**, and add the OAuth2 redirect `https://127.0.0.1`.
+2. **Activities → URL Mappings:** root `/` → `belot.fly.dev`.
+3. Give the server the app's keys (restarts the machine):
+
+   ```bash
+   fly secrets set DISCORD_CLIENT_ID=<application id> DISCORD_CLIENT_SECRET=<client secret>
+   ```
+
+4. Install the app to your Discord server (**Installation → Guild Install**).
+
+Without these secrets the website works as normal and `/api/token` answers 503.
+
 ## Tests
 
 ```bash

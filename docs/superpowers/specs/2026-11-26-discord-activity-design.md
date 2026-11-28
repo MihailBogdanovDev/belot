@@ -39,5 +39,7 @@ Chosen in conversation: **Discord Activity (Embedded App SDK)** over a `/belot` 
 ## Risk to retire first (spike)
 Socket.IO (websocket transport) through Discord's proxy is not confirmed. First build step: minimal Activity that connects and receives a `table` message. If Socket.IO fails, fall back to `transports: ['polling']` or plain WebSocket via the proxy path; decide before the rest.
 
+**Outcome (2026-11-27):** Socket.IO with `transports: ['websocket']` on path `/.proxy/socket.io` works through Discord's proxy. Tested live on belot.fly.dev from a voice channel: the Activity loads, shows the Discord name, and seating, bots and play work. No polling fallback needed.
+
 ## Left to the builder
 Exact module layout for rooms, token-verification cache, how the client passes room/name, cleanup timer details, local Discord dev setup (cloudflared tunnel for testing).
