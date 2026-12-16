@@ -1,4 +1,11 @@
 * { box-sizing: border-box; }
+/* Safe areas: Discord mobile sets --discord-safe-area-inset-* (env() is 0 in its iframe); env() covers browsers. */
+:root {
+  --sait: var(--discord-safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --saib: var(--discord-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sail: var(--discord-safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --sair: var(--discord-safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
 html, body, #root { height: 100%; margin: 0; }
 body { overflow-x: hidden; }
 .count-chip { display: none; }
@@ -7,7 +14,7 @@ body {
   background: radial-gradient(circle at 50% 40%, #1f7a4d, #0f4a2d);
   color: #fff;
 }
-.app { min-height: 100%; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.app { min-height: 100%; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: calc(16px + var(--sait)) calc(16px + var(--sair)) calc(16px + var(--saib)) calc(16px + var(--sail)); }
 .card { background: rgba(0, 0, 0, 0.3); border-radius: 16px; padding: 24px; width: 100%; max-width: 480px; text-align: center; }
 .card h1 { margin: 0 0 16px; }
 .name-input { width: 100%; padding: 10px 12px; font-size: 18px; border-radius: 8px; border: 0; margin-bottom: 16px; }
@@ -27,17 +34,18 @@ button:disabled { opacity: 0.45; cursor: default; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .dot.on { background: #6be28b; }
 .dot.off { background: #888; }
-.menu { position: fixed; top: 8px; left: 8px; z-index: 10; }
+.menu { position: fixed; top: calc(8px + var(--sait)); left: calc(8px + var(--sail)); z-index: 10; }
 .menu-btn { background: rgba(0,0,0,0.4); color: #fff; }
 .menu-pop { margin-top: 6px; background: #fff; border-radius: 8px; padding: 6px; }
-.toast.conn { background: #555; top: 52px; }
+.toast.conn { background: #555; top: calc(52px + var(--sait)); }
 .notice { position: absolute; top: 14%; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.7); padding: 8px 18px; border-radius: 8px; z-index: 15; pointer-events: none; }
-.toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: #b3261e; padding: 8px 16px; border-radius: 8px; z-index: 20; }
+.toast { position: fixed; top: calc(12px + var(--sait)); left: 50%; transform: translateX(-50%); background: #b3261e; padding: 8px 16px; border-radius: 8px; z-index: 20; }
 
 /* ---------- Table ---------- */
 :root { --cw: clamp(64px, 6.5vw, 110px); --cw-sm: calc(var(--cw) * 0.48); --red: #c62828; --ink: #1d1d1f; }
 .table {
   position: fixed; inset: 0; height: 100vh; height: 100dvh; overflow: hidden;
+  padding: var(--sait) var(--sair) var(--saib) var(--sail);
   display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto minmax(0, 1fr) auto;
   background: radial-gradient(ellipse at 50% 45%, #23895a 0%, #146b41 45%, #0a3d25 100%);
   box-shadow: inset 0 0 160px rgba(0,0,0,0.55), inset 0 0 0 10px #3b2414, inset 0 0 0 13px #1d110a;
@@ -100,7 +108,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .bubble { position: absolute; top: -34px; left: 50%; transform: translateX(-50%); background: #fff; color: #222; padding: 3px 10px; border-radius: 10px; font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.4); z-index: 5; }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: #fff; }
 
-.contract-badge { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.2); padding: 6px 16px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
+.contract-badge { position: absolute; top: calc(12px + var(--sait)); left: 50%; transform: translateX(-50%); z-index: 6; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.2); padding: 6px 16px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
 .cb-sym { font-size: 1.3em; }
 .cb-sym.red { color: #ff6b6b; }
 .cb-mult { color: #ffd54f; }
@@ -168,7 +176,7 @@ button.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,
 .prompt-cards { display: flex; gap: 3px; margin-left: auto; }
 
 
-.scoreboard { position: absolute; top: 10px; right: 12px; z-index: 6; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,213,79,0.35); border-radius: 12px; padding: 8px 12px; min-width: 130px; font-size: 14px; }
+.scoreboard { position: absolute; top: calc(10px + var(--sait)); right: calc(12px + var(--sair)); z-index: 6; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,213,79,0.35); border-radius: 12px; padding: 8px 12px; min-width: 130px; font-size: 14px; }
 .sb-head { cursor: pointer; }
 .sb-row { display: flex; justify-content: space-between; gap: 18px; font-size: 16px; }
 .sb-row b { color: var(--gold); font-size: 20px; }
@@ -208,14 +216,14 @@ button.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,
   :root { --cw: 56px; }
   .join-table { grid-template-rows: 72px 72px 72px; }
   .card { padding: 16px; }
-  .menu { top: 6px; left: 6px; }
+  .menu { top: calc(6px + var(--sait)); left: calc(6px + var(--sail)); }
   .menu-btn { min-height: 36px; }
 
   .table { box-shadow: inset 0 0 80px rgba(0,0,0,0.55), inset 0 0 0 5px #3b2414; }
   .center { grid-column: 1 / 4; z-index: 1; }
 
   /* hand: tight overlap, >= 24px visible strip per card */
-  .bottom { padding-bottom: max(22px, env(safe-area-inset-bottom)); max-width: 100vw; }
+  .bottom { padding-bottom: 22px; max-width: 100vw; }
   .hand { padding: 12px 0 4px; max-width: 100vw; }
   .hand-card { margin-left: calc(var(--cw) * -0.44); }
   .hand-card.clickable:hover { translate: 0 0; }
@@ -242,10 +250,10 @@ button.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,
   .bubble { font-size: 13px; padding: 2px 8px; }
   .opp-left .bubble, .opp-right .bubble { top: -26px; }
 
-  .contract-badge { top: 46px; padding: 3px 12px; font-size: 13px; max-width: calc(100vw - 16px); overflow: hidden; text-overflow: ellipsis; }
+  .contract-badge { top: calc(46px + var(--sait)); padding: 3px 12px; font-size: 13px; max-width: calc(100vw - 16px); overflow: hidden; text-overflow: ellipsis; }
 
   /* scoreboard: small chip, expands on tap */
-  .scoreboard { top: 6px; right: 6px; min-width: 0; padding: 4px 10px; font-size: 13px; max-width: calc(100vw - 12px); }
+  .scoreboard { top: calc(6px + var(--sait)); right: calc(6px + var(--sair)); min-width: 0; padding: 4px 10px; font-size: 13px; max-width: calc(100vw - 12px); }
   .sb-head { min-height: 28px; display: flex; align-items: center; gap: 8px; }
   .sb-row { gap: 4px; font-size: 13px; }
   .sb-row b { font-size: 16px; }
